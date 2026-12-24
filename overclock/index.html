@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overclock</title>
+<meta name="claude:search" content="An endless idle clicker about running a processor hot. Tap the chip to earn FLOPS, buy PC parts, keep the heat below throttling, rebirth, ascend and install in-game updates. A teal circuit board with copper traces and a big metal CPU. Also: incremental game, tycoon, cookie clicker style.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0a413f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Overclock">
+<style>:root{color-scheme:dark;--font:"Chakra Petch",system-ui,sans-serif;--bg:#082f2e;--ink:#effaf4;--soft:#a5cbc3;--card:#104643;--card2:#175954;--acc:#f0a35c;--accInk:#2b1503;--alert:#d63f22;--track:#062423;--hud:#fff6e6;--r:6px;--ev:#ffe9b8;--evEdge:#e07a2e;--evInk:#5a2500;--evr:14px}</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage">
+    <button id="tap" type="button" aria-label="Tap to earn"><canvas id="cv"></canvas></button>
+    <div id="hud"><h1>Overclock<span id="saved"></span></h1><div id="money">0</div><div id="rate"></div><div id="buffs"></div></div>
+    <button id="ev" type="button" hidden>Surge</button>
+    <div id="gauge"><span id="gl"></span><span class="bar"><i id="gb"></i></span></div>
+  </section>
+  <section id="lower">
+    <div id="bars"><button id="upd" type="button" hidden></button><button id="boost" type="button" hidden>Boost x3</button></div>
+    <div id="panel" style="grid-row:2"></div>
+    <nav id="tabs" style="grid-row:3" aria-label="Game sections"></nav>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="dlg" aria-labelledby="dT"><h2 id="dT"></h2><p id="dP"></p><div><button id="dN" type="button">Cancel</button><button id="dY" type="button"></button></div></dialog>
+<dialog id="codes" aria-labelledby="codeT"><h2 id="codeT"></h2><textarea id="codeText" rows="5" aria-label="Save code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="codeP" role="status"></p><div><button id="codeN" type="button">Close</button><button id="codeY" type="button" class="go"></button></div></dialog>
+<script>window.IDLE_APP = true;</script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

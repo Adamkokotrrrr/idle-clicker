@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Print farm</title>
+<meta name="claude:search" content="An endless idle clicker about a 3D print shop. Each tap lays a layer, finished prints sell and fill the shelves, and coins buy more printers. Rebirths, ascension, awards and in-game updates. A bright peach workshop with a charcoal printer. Also: incremental game, tycoon, cookie clicker style.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#ffd9bd">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Print farm">
+<style>:root{color-scheme:light;--font:Rubik,system-ui,sans-serif;--bg:#ffffff;--ink:#23262b;--soft:#5d646e;--card:#f1f2f4;--card2:#ffe4d1;--acc:#ff6a13;--accInk:#230c00;--alert:#c8232c;--track:#dadde2;--hud:#23262b;--r:12px;--ev:#fff;--evEdge:#e8336d;--evInk:#a81248;--evr:8px}</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage">
+    <button id="tap" type="button" aria-label="Tap to earn"><canvas id="cv"></canvas></button>
+    <div id="hud"><h1>Print farm<span id="saved"></span></h1><div id="money">0</div><div id="rate"></div><div id="buffs"></div></div>
+    <button id="ev" type="button" hidden>Rush!</button>
+    <div id="gauge"><span id="gl"></span><span class="bar"><i id="gb"></i></span></div>
+  </section>
+  <section id="lower">
+    <div id="bars"><button id="upd" type="button" hidden></button><button id="boost" type="button" hidden>Boost x3</button></div>
+    <div id="panel" style="grid-row:2"></div>
+    <nav id="tabs" style="grid-row:3" aria-label="Game sections"></nav>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="dlg" aria-labelledby="dT"><h2 id="dT"></h2><p id="dP"></p><div><button id="dN" type="button">Cancel</button><button id="dY" type="button"></button></div></dialog>
+<dialog id="codes" aria-labelledby="codeT"><h2 id="codeT"></h2><textarea id="codeText" rows="5" aria-label="Save code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="codeP" role="status"></p><div><button id="codeN" type="button">Close</button><button id="codeY" type="button" class="go"></button></div></dialog>
+<script>window.IDLE_APP = true;</script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

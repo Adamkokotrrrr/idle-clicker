@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Belt miner</title>
+<meta name="claude:search" content="An endless idle clicker about mining asteroids. Tap rocks and their glowing seams until they crack, collect ore and build a fleet of drones and stations. Rebirths, ascension, awards and in-game updates. A plum night sky with a coral ringed planet. Also: incremental game, tycoon, cookie clicker style.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#2b0f3a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Belt miner">
+<style>:root{color-scheme:dark;--font:Oxanium,system-ui,sans-serif;--bg:#2b0f3a;--ink:#fff3ec;--soft:#d3b3d3;--card:#42204f;--card2:#572a60;--acc:#ff8a5c;--accInk:#2e0a14;--alert:#cf2f52;--track:#1d0828;--hud:#fff3ec;--r:10px;--ev:#c9fff8;--evEdge:#38b9b4;--evInk:#06403f;--evr:50% 50% 50% 8px}</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage">
+    <button id="tap" type="button" aria-label="Tap to earn"><canvas id="cv"></canvas></button>
+    <div id="hud"><h1>Belt miner<span id="saved"></span></h1><div id="money">0</div><div id="rate"></div><div id="buffs"></div></div>
+    <button id="ev" type="button" hidden>Comet</button>
+    <div id="gauge"><span id="gl"></span><span class="bar"><i id="gb"></i></span></div>
+  </section>
+  <section id="lower">
+    <div id="bars"><button id="upd" type="button" hidden></button><button id="boost" type="button" hidden>Boost x3</button></div>
+    <div id="panel" style="grid-row:2"></div>
+    <nav id="tabs" style="grid-row:3" aria-label="Game sections"></nav>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="dlg" aria-labelledby="dT"><h2 id="dT"></h2><p id="dP"></p><div><button id="dN" type="button">Cancel</button><button id="dY" type="button"></button></div></dialog>
+<dialog id="codes" aria-labelledby="codeT"><h2 id="codeT"></h2><textarea id="codeText" rows="5" aria-label="Save code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="codeP" role="status"></p><div><button id="codeN" type="button">Close</button><button id="codeY" type="button" class="go"></button></div></dialog>
+<script>window.IDLE_APP = true;</script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

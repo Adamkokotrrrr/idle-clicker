@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goo colony</title>
+<meta name="claude:search" content="An endless idle clicker about raising slimes. Squish the big slime for goo, merge matching baby slimes into new kinds and grow a meadow colony. Rebirths, ascension, awards and in-game updates. A soft pink meadow with bright round slimes. Also: incremental game, merge game, cookie clicker style.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#ffc4d8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Goo colony">
+<style>:root{color-scheme:light;--font:Fredoka,system-ui,sans-serif;--bg:#fff2f6;--ink:#3d1038;--soft:#84537a;--card:#ffdfe9;--card2:#ffcadc;--acc:#43c85a;--accInk:#06300f;--alert:#c22350;--track:#f3bcd1;--hud:#3d1038;--r:20px;--ev:#fff3a3;--evEdge:#ffb52e;--evInk:#6b3f00;--evr:50%}</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage">
+    <button id="tap" type="button" aria-label="Tap to earn"><canvas id="cv"></canvas></button>
+    <div id="hud"><h1>Goo colony<span id="saved"></span></h1><div id="money">0</div><div id="rate"></div><div id="buffs"></div></div>
+    <button id="ev" type="button" hidden>Glow</button>
+    <div id="gauge"><span id="gl"></span><span class="bar"><i id="gb"></i></span></div>
+  </section>
+  <section id="lower">
+    <div id="bars"><button id="upd" type="button" hidden></button><button id="boost" type="button" hidden>Boost x3</button></div>
+    <div id="panel" style="grid-row:2"></div>
+    <nav id="tabs" style="grid-row:3" aria-label="Game sections"></nav>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="dlg" aria-labelledby="dT"><h2 id="dT"></h2><p id="dP"></p><div><button id="dN" type="button">Cancel</button><button id="dY" type="button"></button></div></dialog>
+<dialog id="codes" aria-labelledby="codeT"><h2 id="codeT"></h2><textarea id="codeText" rows="5" aria-label="Save code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="codeP" role="status"></p><div><button id="codeN" type="button">Close</button><button id="codeY" type="button" class="go"></button></div></dialog>
+<script>window.IDLE_APP = true;</script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
