@@ -63,6 +63,7 @@ function startGame(G) {
     start: { n: 'Head start', d: L => 'Begin each run with ' + fmt(3 + L) + ' ' + G.cur, c: L => l10(3) + L * l10(6) },
     share: { n: 'Heavy hands', d: L => 'Each tap also earns ' + (1.5 + .5 * L).toFixed(1) + '% of a second’s income', c: L => l10(2) + L * l10(3), max: 25 },
     off: { n: 'Night shift', d: L => 'Away earnings ' + (60 + 10 * L) + '%, up to ' + (10 + 2 * L) + ' hours', c: L => l10(2) + L * l10(4), max: 5 },
+    auto: { n: 'Sleepless buyer', d: () => 'Auto-buy keeps shopping while the game is closed. Needs Auto on in the shop', c: () => l10(25), max: 1 },
     cheap: { n: 'Bulk discount', d: () => 'Everything in the shop costs 10% less', c: L => l10(4) + L * l10(3), max: 20 } };
   const tapCost = () => l10(50) + S.tapL * l10(15);
   const floorL = x => x < 0 ? Z : x < 12 ? l10(Math.floor(10 ** x + 1e-9)) : x;
@@ -121,9 +122,13 @@ function startGame(G) {
     } catch (e) { mark('off'); } busy = false; if (g0 !== gen) sync();
   }
   function away(sec) {
-    sec = Math.max(0, sec); calc(); const cap = (8 + 2 * pk('off')) * 3600, s = Math.min(sec, cap), r = baseRate() + l10(.5 + .1 * pk('off'));
-    if (s < 5 || r < -100) return; const got = r + l10(s); earn(got);
-    if (sec > 60) ask('Welcome back', 'You were gone ' + dur(sec) + (sec > cap ? ' (the first ' + dur(cap) + ' count)' : '') + '. Your ' + G.crew + ' made ' + fmt(got) + ' ' + G.cur + '.', 'Collect');
+    sec = Math.max(0, sec); calc(); const cap = (8 + 2 * pk('off')) * 3600, s = Math.min(sec, cap), eff = l10(.5 + .1 * pk('off')), r = baseRate() + eff;
+    if (s < 5 || r < -100) return; let got = r + l10(s); const had = S.built;
+    if (pk('auto') && has(4) && S.auto) { // replay the time away in slices, shopping after each one, so income grows as it goes
+      const n = Math.min(400, Math.ceil(s / 5)); got = Z; for (let i = 0; i < n; i++) { const v = baseRate() + eff + l10(s / n); earn(v); got = add(got, v); autobuy(); }
+    } else earn(got);
+    const bought = S.built - had;
+    if (sec > 60) ask('Welcome back', 'You were gone ' + dur(sec) + (sec > cap ? ' (the first ' + dur(cap) + ' count)' : '') + '. Your ' + G.crew + ' made ' + fmt(got) + ' ' + G.cur + (bought ? ', and auto-buy picked up ' + num(bought) + ' things for the shop' : '') + '.', 'Collect');
   }
 
   // ---------- actions ----------

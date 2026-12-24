@@ -1,5 +1,5 @@
 // Keeps the whole game on the device so it opens with no connection.
-const VERSION = 'overclock-dcec3abb', FILES = ["./", "app.webmanifest", "engine.js", "fonts/500.woff2", "fonts/600.woff2", "fonts/700.woff2", "game.js", "icon-180.png", "icon-192.png", "icon-512.png", "style.css"];
+const VERSION = 'overclock-415c9e28', FILES = ["./", "app.webmanifest", "engine.js", "fonts/500.woff2", "fonts/600.woff2", "fonts/700.woff2", "game.js", "icon-180.png", "icon-192.png", "icon-512.png", "style.css"];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('overclock-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
