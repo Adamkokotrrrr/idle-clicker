@@ -23,7 +23,7 @@ function startGame(G) {
 
   // ---------- state ----------
   const fresh = () => ({ v: 1, t: Date.now(), rt: 0, dev: DEV, money: Z, run: Z, all: Z, g: Array(10).fill(0), tapL: 0, res: {}, P: Z, W: Z, perk: {}, C: Z,
-    reb: 0, asc: 0, taps: 0, built: 0, ev: 0, mc: 0, play: 0, upd: 0, a: {}, auto: 0, bulk: 0, snd: 1, boostAt: 0, m: G.mech.fresh() });
+    reb: 0, asc: 0, taps: 0, built: 0, ev: 0, mc: 0, play: 0, upd: 0, a: {}, auto: 0, bulk: 0, snd: 1, boostAt: 0, act: 0, sa: 0, base: 0, wp: 0, m: G.mech.fresh() });
   // Unknown or missing fields fall back to defaults, so old saves keep loading after the game is updated.
   const fix = o => {
     const f = fresh(); if (!o || typeof o !== 'object') return f;
@@ -102,25 +102,85 @@ function startGame(G) {
   // ---------- messages ----------
   const say = m => { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => e.classList.remove('on'), 2600); };
   const ask = (title, text, yes, fn, danger) => { $('dT').textContent = title; $('dP').textContent = text; const y = $('dY'), d = $('dlg'); y.textContent = yes; y.className = danger ? 'danger' : 'go';
-    $('dN').hidden = !fn; clearTimeout(ask.t); y.disabled = !!danger; if (danger) ask.t = setTimeout(() => y.disabled = false, 1500);
+    $('dN').textContent = 'Cancel'; $('dN').hidden = !fn; clearTimeout(ask.t); y.disabled = !!danger; if (danger) ask.t = setTimeout(() => y.disabled = false, 1500);
     y.onclick = () => { d.close(); fn && fn(); }; $('dN').onclick = () => d.close(); if (!d.open) d.showModal(); };
 
-  // ---------- saving: this browser every few seconds, the account copy every 15 ----------
+  // ---------- saving: this browser every few seconds, the account or linked copy every 15 ----------
   let docRef = null, busy = false, gen = 0, cloud = 'wait', savedAt = 0;
   const APP = !!window.IDLE_APP; // the home screen app build saves on the device only
-  const status = () => APP ? 'Saved on this device automatically. Copy a save code now and then as a backup, or to move to another device.' : cloud === 'ok' ? 'Saved in the game at ' + new Date(savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Open it on any device signed in to your account to carry on.' : cloud === 'wait' ? 'Connecting to your saved progress…' : 'Saved on this device only right now. The game keeps trying to reach your account.';
+  const clock = () => new Date(savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  let link = '', settled = true, asking = false, told = 0, early = 0; // link: the code shared by linked devices
+  const status = () => link ? (cloud === 'ok' ? 'Linked and synced at ' + clock() + '. Your other devices pick this up when you open them.' : cloud === 'wait' ? 'Linked. Checking your other devices…' : 'Linked, but there is no connection right now. This device keeps saving and catches up later.') : APP ? 'Saved on this device automatically. Copy a save code now and then as a backup, or to move to another device.' : cloud === 'ok' ? 'Saved in the game at ' + clock() + '. Open it on any device signed in to your account to carry on.' : cloud === 'wait' ? 'Connecting to your saved progress…' : 'Saved on this device only right now. The game keeps trying to reach your account.';
   const mark = m => { cloud = m; $('saved').textContent = APP ? '' : m === 'ok' ? ', saved' : m === 'wait' ? '' : ', saved on this device'; };
   const local = () => { S.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  async function sync() {
-    if (!docRef || busy) return; busy = true; const g0 = gen;
-    try { const snap = await docRef.get();
-      if (!(snap.metadata && snap.metadata.fromCache) && g0 === gen) {
-        const r = snap.exists ? fix(snap.data().save) : null;
-        if (r && r.t > S.rt && r.dev !== DEV && !(S.rt === 0 && S.all > r.all)) { S = fix(r); S.rt = r.t; S.dev = DEV; away((Date.now() - r.t) / 1e3); build(); say('Loaded your saved progress'); }
-        else { S.t = Date.now(); S.dev = DEV; const t = S.t; await docRef.set({ save: JSON.parse(JSON.stringify(S)) }); if (g0 === gen) S.rt = t; }
+  // Which copy wins: a wipe beats everything; otherwise the copy that was really played (S.act) since the last shared
+  // save (S.sa). If both were played apart, ask. Idle income alone never counts as playing.
+  function adopt(r) { early = 0; S = fix(r); S.rt = r.t; S.sa = S.base = S.act = r.act || r.t; S.dev = DEV; buff = null; away((Date.now() - r.t) / 1e3); calc(); build(); local(); if (Date.now() - told > 12e4) say('Loaded your saved progress'); told = Date.now(); }
+  async function push() { S.t = Math.max(Date.now(), S.rt + 1); S.dev = DEV; const t = S.t, a = S.act, g0 = gen; await docRef.set({ save: JSON.parse(JSON.stringify(S)) }); if (g0 === gen) { S.rt = t; S.sa = a; } }
+  function conflict(r) {
+    asking = true; const d = $('dlg'), info = s => fmt(s.all) + ' earned, ' + num(s.reb) + ' rebirths'; ask('Which save do you want?', 'You played on two devices while they were apart. This device: ' + info(S) + '. Other device: ' + info(r) + '. The one you don’t pick is replaced.', 'Use the other', () => { asking = false; adopt(r); }, false);
+    $('dN').textContent = 'Keep this one'; $('dN').onclick = () => { d.close(); asking = false; S.rt = r.t; S.act = Date.now(); sync(true); }; }
+  async function sync(force) {
+    if (!docRef || busy || asking) return; busy = true; const g0 = gen, ref = docRef;
+    try { const snap = await ref.get();
+      if (!(snap.metadata && snap.metadata.fromCache) && g0 === gen && ref === docRef) {
+        const r = snap.exists ? fix(snap.data().save) : null, ra = r ? r.act || r.t : 0;
+        const blank = S.rt === 0 && !S.built && !S.reb && S.all < 2.3, mine = S.act > S.sa && !blank, theirs = ra > S.sa;
+        if (!r) await push();
+        else if (r.wp !== S.wp && !(blank && !S.wp)) r.wp > S.wp ? adopt(r) : await push();
+        else if (r.t <= S.rt) { if (force || mine || Date.now() - S.rt > 3e5) await push(); }
+        else if (ra === S.act) await push();
+        else if (!mine || r.base === S.act) adopt(r);
+        else if (!theirs) await push();
+        else conflict(r);
         savedAt = Date.now(); mark('ok'); local(); }
-    } catch (e) { mark('off'); } busy = false; if (g0 !== gen) sync();
+    } catch (e) { mark('off'); } busy = false; settled = true; if (early) { S.act = early; early = 0; } if (g0 !== gen || ref !== docRef) sync(true);
   }
+  // Leaving: if we just heard from the shared copy, send the last bit straight away; the page may not live long enough to ask again.
+  const flush = () => { local(); if (!docRef || busy || asking) return; if (link && cloud === 'ok' && Date.now() - savedAt < 9e4 && S.act > S.sa) push().then(local).catch(() => {}); else sync(); };
+  const resume = () => { if (!docRef) return; settled = false; setTimeout(() => { settled = true; if (early) { S.act = early; early = 0; } }, 7e3); sync(); };
+  const played = ev => { if (!(ev.target.closest && ev.target.closest('#stage,#bars,#panel .row,#panel .seg'))) return; if (docRef && !busy && S.act <= S.sa && Date.now() - savedAt > 3e3 && cloud === 'ok') { settled = false; sync(); } if (settled) S.act = Date.now(); else early = Date.now(); };
+  addEventListener('pointerdown', played, true); addEventListener('keydown', played, true);
+
+  // ---------- linked devices: every device with the same code shares one save per game ----------
+  // The shared copy lives on several free public Nostr relays (NIP-78 app data). The link code is stretched into a signing
+  // key and an encryption key, so relays only ever hold scrambled text and only linked devices can replace it.
+  const LINK = APP && !!window.NOSTR && !!(window.crypto && crypto.subtle), AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const RELAYS = window.IDLE_RELAYS || ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://relay.snort.social', 'wss://relay.nostr.net', 'wss://purplerelay.com'];
+  const net = RELAYS.map(url => ({ url, ws: null, wait: null })), subs = new Map(), oks = new Map(); let subN = 0;
+  const open = n => { if (n.ws && n.ws.readyState === 1) return Promise.resolve(n.ws); if (n.wait) return n.wait;
+    return n.wait = new Promise((ok, no) => { let w; try { w = new WebSocket(n.url); } catch (e) { n.wait = null; return no(e); } const k = setTimeout(() => w.close(), 6e3);
+      w.onopen = () => { clearTimeout(k); n.ws = w; n.wait = null; ok(w); }; w.onclose = w.onerror = () => { clearTimeout(k); if (n.ws === w) n.ws = null; n.wait = null; no(0); };
+      w.onmessage = m => { let j; try { j = JSON.parse(m.data); } catch (e) { return; } const s = subs.get(j[1]); if (j[0] === 'EVENT' && s) s.ev(j[2]); else if (j[0] === 'EOSE' && s) s.end(1); else if (j[0] === 'CLOSED' && s) s.end(0); else if (j[0] === 'OK' && oks.has(j[1])) oks.get(j[1])(j[2]); }; }); };
+  // Ask every relay; settle once all have answered, or shortly after three have. Fewer than `min` answers counts as offline.
+  const query = (filter, min) => new Promise((ok, no) => { const id = 'q' + ++subN; let good = 0, left = net.length, best = null, over = false, soon;
+    const fin = () => { if (over) return; over = true; clearTimeout(hard); clearTimeout(soon); subs.delete(id); net.forEach(n => { if (n.ws && n.ws.readyState === 1) n.ws.send(JSON.stringify(['CLOSE', id])); }); best || good >= min ? ok(best) : no(0); };
+    const hard = setTimeout(fin, 7e3), end = g => { good += g; if (--left <= 0) fin(); else if (good >= 3 && !soon) soon = setTimeout(fin, 900); };
+    subs.set(id, { ev: v => { if (v && v.pubkey === filter.authors[0] && (!best || v.created_at > best.created_at) && NOSTR.verifyEvent(v)) best = v; }, end });
+    net.forEach(n => open(n).then(w => w.send(JSON.stringify(['REQ', id, filter]))).catch(() => end(0))); });
+  const publish = ev => new Promise((ok, no) => { let good = 0, left = net.length, over = false; const fin = () => { if (over) return; over = true; clearTimeout(k); oks.delete(ev.id); good ? ok() : no(0); }, k = setTimeout(fin, 6e3), one = y => { if (y) good++; if (--left <= 0 || good >= 3) fin(); };
+    oks.set(ev.id, one); const m = JSON.stringify(['EVENT', ev]); net.forEach(n => { if (n.ws && n.ws.readyState === 1) n.ws.send(m); else open(n).then(w => w.send(m)).catch(() => one(false)); }); });
+  const keys = async c => { const te = new TextEncoder(), raw = await crypto.subtle.importKey('raw', te.encode(c), 'PBKDF2', false, ['deriveBits']), b = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('idle-clickers-link'), iterations: 3e5 }, raw, 512)), sk = b.slice(0, 32);
+    return { sk, pk: NOSTR.getPublicKey(sk), aes: await crypto.subtle.importKey('raw', b.slice(32), 'AES-GCM', false, ['encrypt', 'decrypt']) }; };
+  const b64 = u => btoa(String.fromCharCode(...u)), un64 = s => Uint8Array.from(atob(s), q => q.charCodeAt(0));
+  const linkRef = c => { const key = keys(c), d = 'idle-' + G.id; let seen = 0; key.catch(() => {});
+    return { key,
+      async get() { const k = await key, v = await query({ kinds: [30078], authors: [k.pk], '#d': [d] }, 3); if (!v) return { exists: false }; seen = Math.max(seen, v.created_at); const u = un64(v.content), p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, k.aes, u.slice(12)), o = JSON.parse(new TextDecoder().decode(p)); return { exists: true, data: () => o }; },
+      async set(v) { const k = await key, iv = crypto.getRandomValues(new Uint8Array(12)), p = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.aes, new TextEncoder().encode(JSON.stringify(v)))), u = new Uint8Array(12 + p.length); u.set(iv); u.set(p, 12);
+        seen = Math.max(seen + 1, Math.floor(Date.now() / 1e3)); await publish(NOSTR.finalizeEvent({ kind: 30078, created_at: seen, tags: [['d', d]], content: b64(u) }, k.sk)); } }; };
+  const setLink = c => { link = c; docRef = c ? linkRef(c) : null; mark('wait'); try { c ? localStorage.setItem('idle-link', c) : localStorage.removeItem('idle-link'); } catch (e) {} };
+  const joinLink = async c => { S.rt = S.sa = S.base = 0; if (!S.act) S.act = Date.now(); setLink(c); await sync(true); build(); };
+  const pretty = c => c.match(/.{4}/g).join('-');
+  function linkDlg(enter) {
+    const d = $('codes'), x = $('codeText'), y = $('codeY'), p = $('codeP'); $('codeT').textContent = enter ? 'Enter a link code' : 'Your link code'; x.value = enter ? '' : pretty(link); x.readOnly = !enter; y.disabled = false; y.textContent = enter ? 'Link' : 'Copy';
+    p.textContent = enter ? 'Type the code shown on your other device.' : 'On your other device, open a game, go to More, tap “Enter a link code” and type this. One code works for all four games. Anyone with it can change your saves, so keep it private.';
+    y.onclick = async () => {
+      if (!enter) { try { await navigator.clipboard.writeText(x.value); p.textContent = 'Copied.'; } catch (e) { p.textContent = 'Hold the code above to copy it, or just type it on the other device.'; } return; }
+      const c = x.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 12) { p.textContent = 'A link code has 12 letters and numbers.'; return; }
+      y.disabled = true; p.textContent = 'Linking…'; let found; try { found = await query({ kinds: [30078], authors: [(await linkRef(c).key).pk], limit: 5 }, 2); } catch (e) { y.disabled = false; p.textContent = 'Couldn’t connect. Check your internet and try again.'; return; }
+      y.disabled = false; if (!found) { p.textContent = 'No device is using that code. Check it and try again.'; return; } d.close(); say('Linked'); joinLink(c); };
+    d.showModal(); }
+  async function newLink() { const n = crypto.getRandomValues(new Uint32Array(12)); await joinLink([...n].map(v => AB[v % AB.length]).join('')); if (cloud !== 'ok') { setLink(''); build(); say('Couldn’t connect. Check your internet and try again.'); return; } linkDlg(false); }
   function away(sec) {
     sec = Math.max(0, sec); calc(); const cap = (8 + 2 * pk('off')) * 3600, s = Math.min(sec, cap), eff = l10(.5 + .1 * pk('off')), r = baseRate() + eff;
     if (s < 5 || r < -100) return; let got = r + l10(s); const had = S.built;
@@ -154,9 +214,9 @@ function startGame(G) {
     const q = rebGain(); S.P = add(S.P, q); S.W = add(S.W, q); S.reb++; clearRun(); done('Reborn with ' + fmt(S.P) + ' ' + G.pts); }); }
   function ascend() { const g = ascGain(); if (g < 0) return; ask('Ascend?', 'Everything a rebirth resets, plus all ' + G.pts + ' and perks. You gain ' + fmt(g) + ' ' + G.cores + ', each +50% production for good.', 'Ascend', () => {
     S.C = add(S.C, ascGain()); S.P = S.W = Z; S.perk = {}; S.asc++; clearRun(); done('Ascended with ' + fmt(S.C) + ' ' + G.cores); }); }
-  const done = m => { calc(); api.burst(W / 2, H / 2, 60, G.cols, 320); beep(330, .5, 'triangle', .08); say(m); build(); local(); sync(); };
-  function wipe() { ask('Delete all progress?', 'This erases everything: money, shop, rebirths, ascensions, awards and updates, ' + (APP ? 'on this device' : 'on this device and in your account') + '. It can’t be undone.', 'Delete everything', () => {
-    const rt = S.rt, snd = S.snd; gen++; S = fresh(); S.rt = Math.max(rt, Date.now()); S.snd = snd; buff = null; boost = 0; $('ev').hidden = true; tab = 'shop'; calc(); build(); local(); sync(); say('Everything deleted. Fresh start.'); }, true); }
+  const done = m => { S.act = Date.now(); calc(); api.burst(W / 2, H / 2, 60, G.cols, 320); beep(330, .5, 'triangle', .08); say(m); build(); local(); sync(); };
+  function wipe() { ask('Delete all progress?', 'This erases everything: money, shop, rebirths, ascensions, awards and updates, ' + (link ? 'on every linked device' : APP ? 'on this device' : 'on this device and in your account') + '. It can’t be undone.', 'Delete everything', () => {
+    const rt = S.rt, snd = S.snd; gen++; S = fresh(); S.rt = rt; S.act = S.wp = Date.now(); S.snd = snd; buff = null; boost = 0; $('ev').hidden = true; tab = 'shop'; calc(); build(); local(); sync(); say('Everything deleted. Fresh start.'); }, true); }
   function install() { const u = updAt(S.upd); if (S.all < u[0]) return; S.upd++; calc(); build(); beep(660, .3, 'triangle', .08); ask('Version ' + u[1] + ': ' + u[2], u[3], 'Nice'); }
 
   // ---------- save codes: move progress between the artifact, the app and other devices ----------
@@ -169,7 +229,7 @@ function startGame(G) {
     y.onclick = async () => {
       if (!load) { let ok = false; try { await navigator.clipboard.writeText(x.value); ok = true; } catch (e) { x.focus(); x.select(); try { ok = document.execCommand('copy'); } catch (e) {} } $('codeP').textContent = ok ? 'Copied. Paste it into the same game somewhere else.' : 'Hold the code above, choose Select all, then Copy.'; return; }
       let o; try { o = readCode(x.value); } catch (e) { $('codeP').textContent = 'That isn’t a save code for this game. Check that you copied all of it.'; return; }
-      const rt = S.rt, t = o.t; gen++; S = fix(o); S.rt = rt; S.dev = DEV; buff = null; d.close(); away((Date.now() - (Number.isFinite(t) ? t : Date.now())) / 1e3); calc(); build(); local(); sync(); say('Save loaded'); };
+      const rt = S.rt, t = o.t; gen++; const wp = S.wp, sa = S.sa; S = fix(o); S.rt = rt; S.wp = wp; S.sa = sa; S.act = Date.now(); S.dev = DEV; buff = null; d.close(); away((Date.now() - (Number.isFinite(t) ? t : Date.now())) / 1e3); calc(); build(); local(); sync(); say('Save loaded'); };
     d.showModal(); }
 
   // ---------- panel ----------
@@ -204,8 +264,11 @@ function startGame(G) {
       const u = updAt(S.upd); head(b, 'Version ' + (S.upd ? updAt(S.upd - 1)[1] : '1.0'));
       row(b, { cls: 'big', get: () => ({ n: 'Next: ' + u[1] + ' ' + u[2], d: u[3], p: S.all >= u[0] ? 'Install' : 'at ' + fmt(u[0]), ok: S.all >= u[0] }), buy: () => { install(); return false; } });
       if (S.upd) { const d = el('details'), s = el('summary', '', 'Past updates'); d.append(s); for (let i = S.upd - 1; i >= Math.max(0, S.upd - 12); i--) d.append(el('p', 'note', updAt(i)[1] + ' ' + updAt(i)[2] + '. ' + updAt(i)[3])); b.append(d); }
-      b.append(el('h2', '', 'Saved progress')); live$(b, 'note', status); const sn = el('button', 'wide', 'Save now'); sn.onclick = async () => { local(); await sync(); refresh(); say(cloud === 'ok' || APP ? 'Progress saved' : 'Saved on this device'); }; b.append(sn);
+      b.append(el('h2', '', 'Saved progress')); live$(b, 'note', status); const sn = el('button', 'wide', 'Save now'); sn.onclick = async () => { local(); await sync(true); refresh(); say(cloud === 'ok' || APP ? 'Progress saved' : 'Saved on this device'); }; b.append(sn);
       const cc = el('button', 'wide', 'Copy save code'), lc = el('button', 'wide', 'Load a save code'); cc.onclick = () => codes(false); lc.onclick = () => codes(true); b.append(cc, lc);
+      if (LINK) { b.append(el('h2', '', 'Linked devices')); const bt = (t, f) => { const q = el('button', 'wide', t); q.onclick = f; b.append(q); };
+        if (link) { bt('Show link code', () => linkDlg(false)); bt('Unlink this device', () => ask('Unlink this device?', 'Your progress stays here, but it stops syncing with your other devices.', 'Unlink', () => { setLink(''); build(); })); }
+        else { b.append(el('p', 'note', 'Link your devices once and they share the same progress. No more copying save codes.')); bt('Link another device', newLink); bt('Enter a link code', () => linkDlg(true)); } }
       b.append(el('h2', '', 'Your stats')); [['Earned in total', () => fmt(S.all)], ['Taps', () => num(S.taps)], ['Rebirths', () => num(S.reb)], ['Ascensions', () => num(S.asc)], ['Time played', () => dur(S.play)]].forEach(([n, f]) => { const r = el('p', 'stat'), v = el('b'); r.append(el('span', '', n), v); b.append(r); rows.push(() => { v.textContent = f(); }); });
       b.append(el('h2', '', 'Settings')); const s = el('button', 'wide', S.snd ? 'Sound is on' : 'Sound is off'); s.onclick = () => { S.snd = S.snd ? 0 : 1; build(); }; const w = el('button', 'wide danger', 'Delete all progress'); w.onclick = wipe; b.append(s, w);
     } };
@@ -237,7 +300,7 @@ function startGame(G) {
   function frame() {
     requestAnimationFrame(frame); const now = Date.now(); let dt = (now - last) / 1e3; last = now; if (dt <= 0) return; if (dt > 5) { away(dt); dt = .02; }
     step(dt); press = Math.max(0, press - dt * 6);
-    if ((ui += dt) > .15) { ui = 0; refresh(); } if ((au += dt) > .5) { au = 0; autobuy(); } if ((sv += dt) > 5) { sv = 0; local(); } if ((cl += dt) > 15) { cl = 0; sync(); }
+    if ((ui += dt) > .15) { ui = 0; refresh(); } if ((au += dt) > .5) { au = 0; autobuy(); } if ((sv += dt) > 5) { sv = 0; local(); } if ((cl += dt) > (link ? 60 : 15)) { cl = 0; sync(); }
     if (!W) return; cx.clearRect(0, 0, W, H); G.draw(cx, W, H, now / 1e3 % 1e5, S, api, dt);
     parts = parts.filter(p => (p.a -= dt * 1.4) > 0); for (const p of parts) { p.vy += 420 * dt; p.x += p.vx * dt; p.y += p.vy * dt; cx.globalAlpha = p.a; cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); }
     pops = pops.filter(p => (p.a -= dt * (p.big ? .8 : 1.5)) > 0); cx.textAlign = 'center'; cx.lineJoin = 'round';
@@ -249,20 +312,22 @@ function startGame(G) {
   $('tap').addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); tap(W / 2, H * .55); } });
   $('ev').onclick = catchEvent; $('upd').onclick = install;
   $('boost').onclick = () => { if (Date.now() < S.boostAt) return; boost = 60; S.boostAt = Date.now() + 36e4; say('Boost: production x3 for 60s'); refresh(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { local(); sync(); } else setTimeout(sync, 300); });
-  addEventListener('pagehide', local); $('codeN').onclick = () => $('codes').close();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else resume(); });
+  addEventListener('pagehide', local); $('codeN').onclick = () => $('codes').close(); $('dlg').addEventListener('cancel', e => { if (asking) e.preventDefault(); });
 
   // ---------- start ----------
   let begun = false;
   const boot = d => { if (begun) return; begun = true; let a = null; try { a = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (d && d.S && (!a || d.S.t > a.t)) a = d.S;
     S = fix(a); last = Date.now(); if (a) away((last - S.t) / 1e3); calc(); size(); build(); frame();
-    (async () => { try { if (!window.claude || !claude.use) return mark('off'); const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return mark('off'); const id = await user.id(); if (!id) return mark('off'); docRef = db.doc('data/users/' + id + '/save'); sync(); } catch (e) { mark('off'); } })(); };
+    if (APP) { let c = ''; try { c = localStorage.getItem('idle-link') || ''; } catch (e) {} if (LINK && /^[A-Z0-9]{12}$/.test(c)) { setLink(c); build(); resume(); } return; }
+    settled = false; setTimeout(() => settled = true, 7e3);
+    (async () => { try { if (!window.claude || !claude.use) return mark('off'); const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return mark('off'); const id = await user.id(); if (!id) return mark('off'); docRef = db.doc('data/users/' + id + '/save'); sync(); } catch (e) { mark('off'); settled = true; } })(); };
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { S.t = Date.now(); return { S }; });
   if (hot && hot.ready) { hot.ready(boot); setTimeout(boot, 2500); } else boot(hot && hot.data);
   if (APP && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.ready.then(() => { let seen = 1; try { seen = localStorage.getItem(KEY + '-ready'); localStorage.setItem(KEY + '-ready', 1); } catch (e) {} if (!seen) say('Ready to play without wifi'); });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
-  window.game = { get S() { return S; }, set S(x) { S = fix(x); calc(); build(); }, step, autobuy, install, tap, calc, fmt, rebGain, get rate() { return rate; }, get tapVal() { return tapVal; }, forceReb() { S.P = add(S.P, rebGain()); S.W = S.P; S.reb++; clearRun(); calc(); }, build, spawnEvent, away };
+  window.game = { get S() { return S; }, set S(x) { S = fix(x); calc(); build(); }, step, autobuy, install, tap, calc, fmt, rebGain, get rate() { return rate; }, get tapVal() { return tapVal; }, forceReb() { S.P = add(S.P, rebGain()); S.W = S.P; S.reb++; clearRun(); calc(); }, build, spawnEvent, away, sync };
 }
 // Canvas helpers shared by the four scenes
 const box = (c, x, y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
